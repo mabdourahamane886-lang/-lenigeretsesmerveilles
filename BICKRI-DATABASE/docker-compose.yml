@@ -1,0 +1,117 @@
+# BICKRI DATABASE CLOUD : surcouche appliquee aux fichiers officiels Supabase.
+#
+# Ne pas lancer ce fichier seul : les scripts l'empilent ainsi
+#   supabase/docker-compose.yml + supabase/docker-compose.kong.yml + ce fichier
+# avec un projet Compose (reseau, volumes, secrets, ports) par application.
+# Les fichiers officiels du dossier supabase/ ne sont jamais modifies.
+
+x-common: &common
+  container_name: !reset null
+  restart: "${BICKRI_RESTART:-no}"
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "2" }
+
+services:
+  studio:
+    <<: *common
+    mem_limit: ${MEM_STUDIO:-448m}
+
+  api-gw:
+    <<: *common
+    mem_limit: ${MEM_GATEWAY:-256m}
+    # Boucle locale uniquement : inaccessible depuis le reseau ou Internet.
+    ports: !override
+      - "127.0.0.1:${API_GW_HTTP_PORT:?}:8000"
+    environment:
+      KONG_NGINX_WORKER_PROCESSES: "1"
+
+  auth:
+    <<: *common
+    mem_limit: ${MEM_AUTH:-96m}
+    environment:
+      GOTRUE_JWT_KEYS: ${JWT_KEYS:-[]}
+
+  rest:
+    <<: *common
+    mem_limit: ${MEM_REST:-96m}
+
+  realtime:
+    <<: *common
+    mem_limit: ${MEM_REALTIME:-384m}
+    environment:
+      API_JWT_JWKS: ${JWT_JWKS:-{"keys":[]}}
+    networks:
+      default:
+        # Realtime deduit son "tenant" de ce nom d'hote, attendu par la passerelle.
+        aliases: [realtime-dev.supabase-realtime]
+
+  storage:
+    <<: *common
+    mem_limit: ${MEM_STORAGE:-320m}
+    depends_on: !override
+      db: { condition: service_healthy }
+    environment:
+      JWT_JWKS: ${JWT_JWKS:-{"keys":[]}}
+      ENABLE_IMAGE_TRANSFORMATION: ${ENABLE_IMAGE_TRANSFORMATION:-false}
+    # Volume Linux nomme : Storage utilise des attributs etendus (xattr)
+    # qu'un dossier Windows monte dans Docker ne gere pas de facon fiable.
+    volumes: !override
+      - storage-data:/var/lib/storage
+
+  # Optionnel : redimensionnement d'images (profil "images").
+  imgproxy:
+    <<: *common
+    profiles: [images]
+    mem_limit: 256m
+    volumes: !override
+      - storage-data:/var/lib/storage:ro
+
+  meta:
+    <<: *common
+    mem_limit: ${MEM_META:-192m}
+
+  functions:
+    <<: *common
+    environment:
+      SUPABASE_JWKS: ${JWT_JWKS:-{"keys":[]}}
+
+  db:
+    <<: *common
+    mem_limit: ${MEM_DB:-640m}
+    ports:
+      - "127.0.0.1:${DB_HOST_PORT:?}:5432"
+    volumes:
+      # Volume Linux nomme : PostgreSQL exige des permissions POSIX sur PGDATA.
+      - db-data:/var/lib/postgresql/data
+    command: !override
+      - postgres
+      - -c
+      - config_file=/etc/postgresql/postgresql.conf
+      - -c
+      - log_min_messages=fatal
+      # Reglages pour ~8 Go de RAM au total sur la machine hote
+      - -c
+      - shared_buffers=128MB
+      - -c
+      - effective_cache_size=384MB
+      - -c
+      - work_mem=4MB
+      - -c
+      - maintenance_work_mem=48MB
+      - -c
+      - max_wal_size=512MB
+      - -c
+      - max_connections=80
+
+  # Optionnel : pooler (profil "pooler"), utile surtout sur un VPS charge.
+  supavisor:
+    <<: *common
+    profiles: [pooler]
+    mem_limit: 384m
+    ports: !override
+      - "127.0.0.1:${POOLER_HOST_PORT:-6543}:6543"
+
+volumes:
+  db-data:
+  storage-data:

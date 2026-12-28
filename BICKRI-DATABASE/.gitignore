@@ -1,0 +1,14 @@
+# Secrets et donnees : ne jamais publier
+.env
+.env.*
+!.env.example
+*.old
+*.bak
+/supabase/
+/supabase.*/
+/backups/*
+!/backups/.gitkeep
+/logs/*
+!/logs/.gitkeep
+/applications/*/*
+!/applications/*/.gitkeep

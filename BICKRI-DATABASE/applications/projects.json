@@ -1,0 +1,7 @@
+[
+  { "name": "kaocen-ai",                  "title": "Kaocen AI",                  "apiPort": 8010, "dbPort": 5410 },
+  { "name": "bcx",                        "title": "Bickri Codex System",        "apiPort": 8020, "dbPort": 5420 },
+  { "name": "le-niger-et-ses-merveilles", "title": "Le Niger et ses Merveilles", "apiPort": 8030, "dbPort": 5430 },
+  { "name": "bickri-service-agency",      "title": "Bickri Service Agency",      "apiPort": 8040, "dbPort": 5440 },
+  { "name": "bickri-lib",                 "title": "Bickri Lib",                 "apiPort": 8050, "dbPort": 5450 }
+]
